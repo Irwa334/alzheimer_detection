@@ -30,7 +30,7 @@ def main():
     # plt.show()
     # x = df.drop(columns=["ID","class"])
     # y = df["class"].map({"H":0,"P":1})
-    X_train,X_test,y_train,y_test = train_test_split(x,y,test_size=0.2,random_state=42)
+    #X_train,X_test,y_train,y_test = train_test_split(x,y,test_size=0.2,random_state=42)
     #model = RandomForestClassifier(random_state=800)
     #model.fit(X_train, y_train)
     # accuracies = []
