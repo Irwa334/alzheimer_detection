@@ -1,15 +1,17 @@
 import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
-from sklearn.model_selection import train_test_split,StratifiedKFold,cross_val_score,cross_val_predict,GridSearchCV
+from sklearn.model_selection import train_test_split,StratifiedKFold,cross_val_score,GridSearchCV
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, f1_score,confusion_matrix
 from const import darwin_path,seed
 from dataloader import DataLoader
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import RobustScaler,StandardScaler
 from sklearn.linear_model import LogisticRegression
 from sklearn.neighbors import KNeighborsClassifier
+from sklearn.model_selection import StratifiedKFold,RepeatedStratifiedKFold
+
+from test import test
 
 
 def main():
@@ -43,7 +45,8 @@ def main():
     X_train, X_test, y_train,y_test = data_loader.stratify(test_size=0.2)
 
     model = RandomForestClassifier(random_state=seed)
-    cv = StratifiedKFold(shuffle= True, random_state=seed)
+    
+    cv = RepeatedStratifiedKFold(n_splits=5,n_repeats=5, random_state=seed)
     gridsearch = GridSearchCV(full_pipeline,param_grid=param_grids,cv=cv,scoring="roc_auc",return_train_score=True,n_jobs=-1)
     gridsearch.fit(X_train,y_train)
     print(gridsearch.best_params_)
@@ -55,14 +58,14 @@ def main():
     print_result(results_df,KNeighborsClassifier)
     print_result(results_df,RandomForestClassifier)
     print_result(results_df,LogisticRegression)
-
-
+    test(X_train, X_test, y_train, y_test, gridsearch.best_estimator_)
 
     #cv_eval = cross_val_predict(model,X_train,y_train,cv=cv)
     #cm = confusion_matrix(y_train,cv_eval)
     
     
 def print_result(results_df,instance):
+    print("Printing Results For ", instance)
     df = results_df[
         results_df["param_cfg"].apply(lambda x: isinstance(x, instance))
     ].sort_values("rank_test_score")
