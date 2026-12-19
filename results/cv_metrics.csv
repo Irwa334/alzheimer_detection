@@ -1,0 +1,4 @@
+model,cv_acc_mean,cv_acc_std,cv_auc_mean,cv_f1_mean,cv_recall_mean
+logreg,0.8496,0.0542,0.9104,0.8481,0.8295
+svm,0.8692,0.0612,0.9548,0.8744,0.8914
+rf,0.8939,0.0471,0.9626,0.8976,0.907

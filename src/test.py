@@ -3,6 +3,8 @@ from const import seed
 
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, roc_auc_score
 from sklearn.model_selection import RepeatedStratifiedKFold, StratifiedKFold, cross_val_predict, cross_validate
+from sklearn.metrics import recall_score
+
 
 
 def test(X_train, X_test, y_train, y_test, best_model):
@@ -23,6 +25,9 @@ def test(X_train, X_test, y_train, y_test, best_model):
     errors = X_test.assign(true=y_test, pred=y_pred, prob=y_prob)
     print("\nMisclassified rows:")
     print(errors[errors["true"] != errors["pred"]][["true", "pred", "prob"]].sort_values("prob"))
+
+    print(f"Recall (Sensitivity): {recall_score(y_test, y_pred):.4f}")
+    print(f"Specificity:          {recall_score(y_test, y_pred, pos_label=0):.4f}")
 
     # rskf = RepeatedStratifiedKFold(n_splits=5, n_repeats=5, random_state=seed)
     # cv_scores = cross_validate(
