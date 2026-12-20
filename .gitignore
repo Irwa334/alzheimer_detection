@@ -9,5 +9,9 @@ wheels/
 # Virtual environments
 .venv
 
+# OS & draft report files
+.DS_Store
+report/
+
 /report
 .DS_Store

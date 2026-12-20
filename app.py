@@ -92,19 +92,23 @@ class AlzheimerPredictor:
         self.models_dir = models_dir
         self.results_dir = results_dir
 
-        self.models = {
-            key: joblib.load(self.models_dir / f"{key}.joblib")
-            for key in MODEL_ORDER
-        }
-        split_data = joblib.load(self.models_dir / "test_split.joblib")
+        try:
+            self.models = {
+                key: joblib.load(self.models_dir / f"{key}.joblib")
+                for key in MODEL_ORDER
+            }
+            split_data = joblib.load(self.models_dir / "test_split.joblib")
 
-        self.X_test: pd.DataFrame = split_data["X_test"]
-        self.y_test: pd.Series = split_data["y_test"]
-        self.test_ids: list[str] = list(split_data["test_ids"])
-        self.feature_names: list[str] = list(split_data["feature_names"])
-        self.top_feature_stats: list[dict[str, Any]] = list(split_data["top_feature_stats"])
-        self.seed: int = int(split_data["seed"])
-        self.sklearn_version: str = str(split_data["sklearn_version"])
+            self.X_test: pd.DataFrame = split_data["X_test"]
+            self.y_test: pd.Series = split_data["y_test"]
+            self.test_ids: list[str] = list(split_data["test_ids"])
+            self.feature_names: list[str] = list(split_data["feature_names"])
+            self.top_feature_stats: list[dict[str, Any]] = list(split_data["top_feature_stats"])
+            self.seed: int = int(split_data["seed"])
+            self.sklearn_version: str = str(split_data["sklearn_version"])
+        except Exception:
+            # Fallback if saved Python 3.15 pickles cannot load on another Python/sklearn build
+            self._load_via_refit()
 
         # Index test rows by participant ID for clean live-demo selection
         self._id_to_pos = {pid: pos for pos, pid in enumerate(self.test_ids)}
@@ -121,6 +125,69 @@ class AlzheimerPredictor:
             }
             for key in MODEL_ORDER
         }
+
+    def _load_via_refit(self) -> None:
+        """Refit the exact same seed=16 pipelines from data/darwin.csv if joblib unpickling fails."""
+        import inspect
+        import sklearn
+        from sklearn.calibration import CalibratedClassifierCV
+        from sklearn.ensemble import RandomForestClassifier
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.model_selection import StratifiedKFold, train_test_split
+        from sklearn.pipeline import Pipeline
+        from sklearn.preprocessing import PowerTransformer, RobustScaler
+        from sklearn.svm import SVC
+
+        seed = 16
+        df = pd.read_csv(BASE_DIR / "data" / "darwin.csv")
+        X = df.drop(columns=["ID", "class"])
+        y = df["class"].map({"H": 0, "P": 1})
+        X_train, X_test, y_train, y_test = train_test_split(
+            X, y, stratify=y, random_state=seed, test_size=0.2
+        )
+
+        lr_kwargs = {"alpha": 1000.0} if "alpha" in inspect.signature(LogisticRegression).parameters else {"C": 0.001}
+        pipelines = {
+            "logreg": Pipeline([("scaler", RobustScaler()), ("clf", LogisticRegression(max_iter=2000, **lr_kwargs))]),
+            "svm": Pipeline([
+                ("scaler", PowerTransformer(method="yeo-johnson")),
+                ("clf", CalibratedClassifierCV(
+                    SVC(kernel="rbf", C=1.0, gamma="scale"),
+                    cv=StratifiedKFold(n_splits=5, shuffle=True, random_state=seed),
+                    ensemble=False,
+                )),
+            ]),
+            "rf": Pipeline([
+                ("scaler", "passthrough"),
+                ("clf", RandomForestClassifier(
+                    n_estimators=300, max_depth=4, max_features="sqrt", min_samples_leaf=4, random_state=seed
+                )),
+            ]),
+        }
+        for pipe in pipelines.values():
+            pipe.fit(X_train, y_train)
+
+        feature_names = list(X_train.columns)
+        importances = pipelines["rf"].named_steps["clf"].feature_importances_
+        top_indices = np.argsort(importances)[::-1][:8]
+        self.models = pipelines
+        self.X_test = X_test
+        self.y_test = y_test
+        self.test_ids = df.loc[X_test.index, "ID"].tolist()
+        self.feature_names = feature_names
+        self.top_feature_stats = [
+            {
+                "feature": feature_names[i],
+                "importance": float(importances[i]),
+                "healthy_median": float(X_train.loc[y_train == 0, feature_names[i]].median()),
+                "patient_median": float(X_train.loc[y_train == 1, feature_names[i]].median()),
+                "train_min": float(X_train[feature_names[i]].min()),
+                "train_max": float(X_train[feature_names[i]].max()),
+            }
+            for i in top_indices
+        ]
+        self.seed = seed
+        self.sklearn_version = str(sklearn.__version__)
 
     def get_participant_row(self, participant_id: str) -> tuple[pd.DataFrame, int]:
         """Return a 1-row feature DataFrame and integer true label for a test participant."""
