@@ -1,4 +1,4 @@
-model,test_acc,test_auc,test_f1,test_recall,test_specificity
-logreg,0.7143,0.7941,0.7222,0.7222,0.7059
-svm,0.8,0.8268,0.8205,0.8889,0.7059
-rf,0.8286,0.9183,0.8421,0.8889,0.7647
+model,test_acc,test_precision,test_recall,test_specificity,test_f1,test_auc
+logreg,0.8,0.7895,0.8333,0.7647,0.8108,0.8627
+svm,0.9143,0.8947,0.9444,0.8824,0.9189,0.9804
+rf,0.9429,0.9444,0.9444,0.9412,0.9444,0.9869
